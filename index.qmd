@@ -18,7 +18,15 @@ execute:
 #| fig-width: 12
 #| fig-height: 6
 
-# Load required libraries
+# Set CRAN mirror and install packages if needed
+options(repos = c(CRAN = "https://cloud.r-project.org"))
+
+# Install packages if needed and load required libraries
+if (!require("imager", quietly = TRUE)) install.packages("imager", repos = "https://cloud.r-project.org")
+if (!require("ggplot2", quietly = TRUE)) install.packages("ggplot2", repos = "https://cloud.r-project.org")
+if (!require("gridExtra", quietly = TRUE)) install.packages("gridExtra", repos = "https://cloud.r-project.org")
+if (!require("magick", quietly = TRUE)) install.packages("magick", repos = "https://cloud.r-project.org")
+
 library(imager)
 library(ggplot2)
 library(gridExtra)
@@ -37,6 +45,9 @@ if(file.exists('stippleImage.rds')) {
   stipple_array <- readRDS('stippleImage.rds')
   cat("✓ Using stippled image from Part 1 (stippleImage.rds)\n")
 } else if(file.exists('stippleImage.npy')) {
+  if (!require("reticulate", quietly = TRUE)) {
+    install.packages("reticulate", repos = "https://cloud.r-project.org")
+  }
   library(reticulate)
   np <- import("numpy")
   stipple_array <- np$load('stippleImage.npy')
@@ -154,12 +165,22 @@ h <- nrow(original_array)
 w <- ncol(original_array)
 font_size <- as.integer(min(h, w) * 0.85)
 s_img <- image_blank(w, h, color = "white")
-s_img <- image_annotate(s_img, "S", 
-                       size = font_size,
-                       color = "black",
-                       gravity = "center",
-                       font = "Arial-Bold",
-                       weight = 700)
+# Try different fonts, fallback to default if bold not available
+tryCatch({
+  s_img <- image_annotate(s_img, "S", 
+                         size = font_size,
+                         color = "black",
+                         gravity = "center",
+                         font = "Arial-Bold",
+                         weight = 700)
+}, error = function(e) {
+  # Fallback to default font if Arial-Bold not available
+  s_img <<- image_annotate(s_img, "S", 
+                           size = font_size,
+                           color = "black",
+                           gravity = "center",
+                           weight = 700)
+})
 s_img_array <- as.array(s_img)
 s_array <- t(s_img_array[,,1]) / 255.0
 
