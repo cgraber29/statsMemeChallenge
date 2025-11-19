@@ -396,4 +396,20 @@ if(aspect_ratio > 1.2) {
 }
 ```
 
-**Selection bias** occurs when the data we observe is not representative of the population we want to study, leading to biased conclusions. This four-panel meme demonstrates how systematic exclusion of data points (represented by the "S" shape) distorts our model's representation of reality, creating a biased estimate that no longer accurately reflects the truth.
+## Understanding Selection Bias
+
+**Selection bias** occurs when the data we observe is not representative of the population we want to study, leading to biased conclusions. This happens when certain groups or observations are systematically excluded from our sample.
+
+### How This Meme Demonstrates Selection Bias
+
+This four-panel visualization illustrates the concept through a visual metaphor:
+
+- **Reality** (Panel 1): The original image represents the true population—the complete, unbiased truth.
+
+- **Your Model** (Panel 2): The stippled image represents your statistical model—a simplified representation using discrete data points that still captures essential features.
+
+- **Selection Bias** (Panel 3): The bold letter "S" represents a systematic pattern of missing data, showing where observations are non-randomly excluded.
+
+- **Estimate** (Panel 4): The masked stippled image shows the biased estimate—what your model looks like after selection bias. Notice how the "S" shape creates gaps, distorting the representation. This demonstrates how selection bias causes our conclusions to no longer accurately reflect reality.
+
+The critical question selection bias raises is: **"Does my sample match my population of interest?"** When the answer is no, your conclusions will be biased.
