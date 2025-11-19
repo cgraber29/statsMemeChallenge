@@ -251,7 +251,24 @@ s_img_imager <- magick2cimg(s_img)
 # Then convert to array - imager uses (x, y, cc, z) format
 s_img_array <- as.array(s_img_imager)
 # Extract grayscale channel and transpose to get [h, w] orientation
-s_array <- t(s_img_array[,,1,1]) / 255.0
+s_array_raw <- t(s_img_array[,,1,1])
+cat("S array raw - min:", min(s_array_raw), "max:", max(s_array_raw), "mean:", mean(s_array_raw), "\n")
+
+# Check if values are already normalized (0-1) or in 0-255 range
+if(max(s_array_raw) > 1.0) {
+  # Values are in 0-255 range, normalize
+  s_array <- s_array_raw / 255.0
+} else {
+  # Values are already normalized
+  s_array <- s_array_raw
+}
+
+# Ensure proper normalization - values should be in [0, 1]
+# 0 = black (S letter), 1 = white (background)
+s_array <- pmax(pmin(s_array, 1.0), 0.0)
+cat("S array after normalization - min:", min(s_array), "max:", max(s_array), "mean:", mean(s_array), "\n")
+cat("S array - very dark pixels (S, <0.2):", sum(s_array < 0.2), 
+    "very light pixels (background, >0.8):", sum(s_array > 0.8), "\n")
 
 # Ensure S array matches stipple array dimensions
 if(nrow(s_array) != nrow(stipple_array) || ncol(s_array) != ncol(stipple_array)) {
@@ -282,9 +299,30 @@ cat("Stipple array: ", sum(stipple_array == 0.0), " black dots, ", sum(stipple_a
 # Step 3: Create the masked estimate
 # Where "S" is black (value < threshold), remove stipples (set to white = 1.0)
 # Where "S" is white (value >= threshold), keep original stipple values
-threshold <- 0.5
+
+# Use a threshold based on the actual distribution of S array values
+# Since the S should be darker than the background, find a threshold that separates them
+s_values <- as.vector(s_array)
+s_sorted <- sort(s_values)
+
+# If max is very small, the image might be inverted or the S takes up most of the image
+# Use a percentile-based threshold that should capture the S (darker pixels)
+if(max(s_array) < 0.1) {
+  # Very dark image - might be inverted, try using a higher percentile
+  threshold <- quantile(s_values, 0.7)  # Top 30% are "background"
+  cat("WARNING: S array is very dark. Using 70th percentile as threshold:", threshold, "\n")
+} else {
+  # Normal case: use a threshold that separates S (dark) from background (light)
+  threshold <- quantile(s_values, 0.15)  # Bottom 15% are the S
+  cat("Using 15th percentile as threshold:", threshold, "\n")
+}
+
 s_mask <- s_array < threshold  # TRUE where S is black (missing data)
-cat("S mask: ", sum(s_mask), " pixels are part of S (will be removed)\n", sep = "")
+
+cat("S array threshold:", threshold, "\n")
+cat("S array - pixels below threshold (S, will remove):", sum(s_mask), 
+    "pixels above threshold (background, keep):", sum(!s_mask), "\n")
+cat("Percentage of image that is S:", round(100*sum(s_mask)/length(s_mask), 1), "%\n")
 
 # Create masked estimate: start with stippled image, remove dots where S is black
 masked_estimate <- stipple_array

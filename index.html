@@ -122,13 +122,22 @@ WARNING: Stipple dimensions don't match! Resizing stipple to match original...
 Resized stipple to: 512 384 </code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
+<pre><code>S array raw - min: 0 max: 1 mean: 0.8698334 </code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>S array after normalization - min: 0 max: 1 mean: 0.8698334 </code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>S array - very dark pixels (S, &lt;0.2): 25234 very light pixels (background, &gt;0.8): 170656 </code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
 <pre><code>S array dimensions: 512 384 </code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Stipple array dimensions: 512 384 </code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>S array value range: [0, 0.003921569]</code></pre>
+<pre><code>S array value range: [0, 1]</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Stipple array value range: [0, 1]</code></pre>
@@ -137,16 +146,25 @@ Resized stipple to: 512 384 </code></pre>
 <pre><code>Stipple array: 15739 black dots, 180869 white pixels</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>S mask: 196608 pixels are part of S (will be removed)</code></pre>
+<pre><code>Using 15th percentile as threshold: 1 </code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>Masked estimate value range: [1, 1]</code></pre>
+<pre><code>S array threshold: 1 </code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>Masked estimate: 0 black dots remaining, 196608 white pixels</code></pre>
+<pre><code>S array - pixels below threshold (S, will remove): 26311 pixels above threshold (background, keep): 170297 </code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>Removed 15739 stipple dots</code></pre>
+<pre><code>Percentage of image that is S: 13.4 %</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Masked estimate value range: [0, 1]</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Masked estimate: 13138 black dots remaining, 183470 white pixels</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Removed 2601 stipple dots</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Creating display images with dimensions: 512 x 384 </code></pre>
