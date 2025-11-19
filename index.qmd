@@ -37,8 +37,30 @@ original_img <- load.image('IMG_6658.jpg')
 if(dim(original_img)[3] == 3) {
   original_img <- grayscale(original_img)
 }
-arr <- as.array(original_img)
-original_array <- t(arr[,,1,1]) / max(arr)
+
+# Rotate 90 degrees counter-clockwise (same as Part 1)
+original_img <- imrotate(original_img, 90)
+
+# Resize image if needed (same as Part 1 - max 512 pixels)
+max_size <- 512
+img_dims <- dim(original_img)
+cat("Image dimensions after rotation:", img_dims[1], "x", img_dims[2], "\n")
+
+if(img_dims[1] > max_size || img_dims[2] > max_size) {
+  scale <- max_size / max(img_dims[1], img_dims[2])
+  new_size <- c(round(img_dims[1] * scale), round(img_dims[2] * scale))
+  original_img <- resize(original_img, new_size[1], new_size[2])
+  cat("Resized image to", new_size[1], "x", new_size[2], "for processing\n")
+}
+
+# Convert to matrix and normalize
+# imager uses (x,y,cc,z) = (width, height, channels, depth)
+# but R matrices use (row, col) = (y, x)
+arr <- as.array(original_img)          # dims: [x, y, cc, z] = [w, h, 1, 1]
+original_array <- t(arr[,,1,1])        # now dims: [h, w]  (row=y, col=x)
+original_array <- original_array / max(original_array)
+
+cat("Image dimensions:", nrow(original_array), "x", ncol(original_array), "\n")
 
 # Load or generate stippled image from Part 1
 if(file.exists('stippleImage.rds')) {
@@ -132,6 +154,11 @@ if(file.exists('stippleImage.rds')) {
     samples[[1]] <- c(y0, x0, I[y0, x0])
     final_stipple[y0, x0] <- 0.0
     for(i in 2:num_points) {
+      # Show progress every 100 points
+      if(i %% 100 == 0 || i == num_points) {
+        cat(sprintf("  Progress: %d/%d points (%.1f%%)\r", i, num_points, 100*i/num_points))
+        flush.console()
+      }
       exploration <- 1.0 - ((i - 1) / num_points) * 0.5
       noise <- matrix(rnorm(h * w, 0, noise_scale_factor * content_bias * exploration), 
                       nrow = h, ncol = w)
@@ -144,12 +171,27 @@ if(file.exists('stippleImage.rds')) {
       samples[[i]] <- c(y, x, I[y, x])
       final_stipple[y, x] <- 0.0
     }
+    cat("\n")  # New line after progress
     return(list(stipple = final_stipple, samples = do.call(rbind, samples[1:num_points])))
   }
   
   # Generate stippled image
+  cat("Computing importance map...\n")
   importance_map <- compute_importance(original_array)
-  stipple_result <- void_and_cluster(original_array, percentage = 0.08, sigma = 0.9,
+  cat("Importance map computed. Starting stippling (this may take 2-5 minutes)...\n")
+  
+  # Reduce percentage for faster generation if image is large
+  h <- nrow(original_array)
+  w <- ncol(original_array)
+  total_pixels <- h * w
+  if(total_pixels > 250000) {  # If image is large (>500x500), reduce percentage
+    stipple_percentage <- 0.05  # Reduce from 0.08 to 0.05 for speed
+    cat("Large image detected. Using reduced stipple percentage (5%) for faster generation.\n")
+  } else {
+    stipple_percentage <- 0.08
+  }
+  
+  stipple_result <- void_and_cluster(original_array, percentage = stipple_percentage, sigma = 0.9,
                                      content_bias = 0.9, importance_img = importance_map,
                                      noise_scale_factor = 0.1)
   stipple_array <- stipple_result$stipple
@@ -181,8 +223,14 @@ tryCatch({
                            gravity = "center",
                            weight = 700)
 })
-s_img_array <- as.array(s_img)
-s_array <- t(s_img_array[,,1]) / 255.0
+
+# Convert magick image to imager format, then to array
+# First convert magick to imager cimg
+s_img_imager <- magick2cimg(s_img)
+# Then convert to array - imager uses (x, y, cc, z) format
+s_img_array <- as.array(s_img_imager)
+# Extract grayscale channel and transpose to get [h, w] orientation
+s_array <- t(s_img_array[,,1,1]) / 255.0
 
 # Step 3: Create the masked estimate
 threshold <- 0.5
