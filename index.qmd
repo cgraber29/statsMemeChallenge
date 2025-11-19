@@ -66,6 +66,27 @@ cat("Image dimensions:", nrow(original_array), "x", ncol(original_array), "\n")
 if(file.exists('stippleImage.rds')) {
   stipple_array <- readRDS('stippleImage.rds')
   cat("✓ Using stippled image from Part 1 (stippleImage.rds)\n")
+  cat("Loaded stipple dimensions:", dim(stipple_array), "\n")
+  
+  # Check if dimensions match - if not, we need to resize
+  if(nrow(stipple_array) != nrow(original_array) || ncol(stipple_array) != ncol(original_array)) {
+    cat("WARNING: Stipple dimensions don't match! Resizing stipple to match original...\n")
+    # Simple resize using nearest neighbor
+    h_orig <- nrow(original_array)
+    w_orig <- ncol(original_array)
+    h_stip <- nrow(stipple_array)
+    w_stip <- ncol(stipple_array)
+    stipple_resized <- matrix(1.0, nrow = h_orig, ncol = w_orig)
+    for(i in 1:h_orig) {
+      for(j in 1:w_orig) {
+        i_stip <- round((i - 1) * (h_stip - 1) / (h_orig - 1)) + 1
+        j_stip <- round((j - 1) * (w_stip - 1) / (w_orig - 1)) + 1
+        stipple_resized[i, j] <- stipple_array[i_stip, j_stip]
+      }
+    }
+    stipple_array <- stipple_resized
+    cat("Resized stipple to:", dim(stipple_array), "\n")
+  }
 } else if(file.exists('stippleImage.npy')) {
   if (!require("reticulate", quietly = TRUE)) {
     install.packages("reticulate", repos = "https://cloud.r-project.org")
@@ -232,17 +253,77 @@ s_img_array <- as.array(s_img_imager)
 # Extract grayscale channel and transpose to get [h, w] orientation
 s_array <- t(s_img_array[,,1,1]) / 255.0
 
+# Ensure S array matches stipple array dimensions
+if(nrow(s_array) != nrow(stipple_array) || ncol(s_array) != ncol(stipple_array)) {
+  cat("Resizing S array to match stipple dimensions...\n")
+  # Resize s_array to match stipple_array dimensions
+  s_array_resized <- matrix(1.0, nrow = nrow(stipple_array), ncol = ncol(stipple_array))
+  # Simple nearest neighbor resize
+  h_s <- nrow(s_array)
+  w_s <- ncol(s_array)
+  h_t <- nrow(stipple_array)
+  w_t <- ncol(stipple_array)
+  for(i in 1:h_t) {
+    for(j in 1:w_t) {
+      i_s <- round((i - 1) * (h_s - 1) / (h_t - 1)) + 1
+      j_s <- round((j - 1) * (w_s - 1) / (w_t - 1)) + 1
+      s_array_resized[i, j] <- s_array[i_s, j_s]
+    }
+  }
+  s_array <- s_array_resized
+}
+
+cat("S array dimensions:", dim(s_array), "\n")
+cat("Stipple array dimensions:", dim(stipple_array), "\n")
+cat("S array value range: [", min(s_array), ", ", max(s_array), "]\n", sep = "")
+cat("Stipple array value range: [", min(stipple_array), ", ", max(stipple_array), "]\n", sep = "")
+cat("Stipple array: ", sum(stipple_array == 0.0), " black dots, ", sum(stipple_array == 1.0), " white pixels\n", sep = "")
+
 # Step 3: Create the masked estimate
+# Where "S" is black (value < threshold), remove stipples (set to white = 1.0)
+# Where "S" is white (value >= threshold), keep original stipple values
 threshold <- 0.5
-s_mask <- s_array < threshold
-masked_estimate <- ifelse(s_mask, 1.0, stipple_array)
+s_mask <- s_array < threshold  # TRUE where S is black (missing data)
+cat("S mask: ", sum(s_mask), " pixels are part of S (will be removed)\n", sep = "")
+
+# Create masked estimate: start with stippled image, remove dots where S is black
+masked_estimate <- stipple_array
+masked_estimate[s_mask] <- 1.0  # Set to white where S is black (remove stipples)
+
+cat("Masked estimate value range: [", min(masked_estimate), ", ", max(masked_estimate), "]\n", sep = "")
+cat("Masked estimate: ", sum(masked_estimate == 0.0), " black dots remaining, ", sum(masked_estimate == 1.0), " white pixels\n", sep = "")
+cat("Removed ", sum(stipple_array == 0.0) - sum(masked_estimate == 0.0), " stipple dots\n", sep = "")
 
 # Step 4: Assemble the four-panel meme
-aspect_ratio <- w / h
-original_img_display <- as.cimg(t(original_array), x = w, y = h, cc = 1)
-stipple_img_display <- as.cimg(t(stipple_array), x = w, y = h, cc = 1)
-s_img_display <- as.cimg(t(s_array), x = w, y = h, cc = 1)
-masked_img_display <- as.cimg(t(masked_estimate), x = w, y = h, cc = 1)
+# Use dimensions from the arrays (they should all match now)
+h_display <- nrow(original_array)
+w_display <- ncol(original_array)
+aspect_ratio <- w_display / h_display
+
+cat("Creating display images with dimensions:", h_display, "x", w_display, "\n")
+cat("Masked estimate dimensions:", dim(masked_estimate), "\n")
+
+# Ensure all arrays have matching dimensions
+if(nrow(masked_estimate) != h_display || ncol(masked_estimate) != w_display) {
+  cat("ERROR: Dimension mismatch! Fixing...\n")
+  # Resize masked_estimate if needed
+  h_mask <- nrow(masked_estimate)
+  w_mask <- ncol(masked_estimate)
+  masked_resized <- matrix(1.0, nrow = h_display, ncol = w_display)
+  for(i in 1:h_display) {
+    for(j in 1:w_display) {
+      i_mask <- round((i - 1) * (h_mask - 1) / (h_display - 1)) + 1
+      j_mask <- round((j - 1) * (w_mask - 1) / (w_display - 1)) + 1
+      masked_resized[i, j] <- masked_estimate[i_mask, j_mask]
+    }
+  }
+  masked_estimate <- masked_resized
+}
+
+original_img_display <- as.cimg(t(original_array), x = w_display, y = h_display, cc = 1)
+stipple_img_display <- as.cimg(t(stipple_array), x = w_display, y = h_display, cc = 1)
+s_img_display <- as.cimg(t(s_array), x = w_display, y = h_display, cc = 1)
+masked_img_display <- as.cimg(t(masked_estimate), x = w_display, y = h_display, cc = 1)
 
 img_to_plot <- function(img, title) {
   df <- as.data.frame(img)
